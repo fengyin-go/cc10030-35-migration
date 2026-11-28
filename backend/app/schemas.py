@@ -18,7 +18,8 @@ class PageResult(BaseModel, Generic[T]):
 class ActionResult(BaseModel):
     ok: bool
     message: str
-    entry: dict[str, Any] | None = None
+    # 单个业务对象或一组对象（例如按舱单批量生成的交付）。
+    entry: dict[str, Any] | list[dict[str, Any]] | None = None
 
 
 class EntryPayload(BaseModel):

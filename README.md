@@ -57,8 +57,7 @@ npm run dev
 | 船员排班 | `crew_shift` | 排班单 | 船员姓名、岗位、上船日期 |
 | 燃料记录 | `fuel_log` | 燃料记录 | 船舶编号、加油港口、燃料类型 |
 | 港口挂靠 | `port_call` | 挂靠记录 | 航次编号、挂靠港口、预计到港 |
-| 箱号登记 | `container` | 集装箱 | 箱号、箱型尺寸、封条编号 |
-| 气象预警 | `weather_alert` | 预警通知 | 预警海域、预警类型、预警等级 |
+| 箱号登记 | `container` | 集装箱 | 箱号、箱型尺寸、封条编号 || 气象预警 | `weather_alert` | 预警通知 | 预警海域、预警类型、预警等级 |
 | 事故记录 | `accident_log` | 事故记录 | 发生时间、发生海域、涉事船舶 |
 | 船舶检验 | `inspection` | 检验记录 | 船舶编号、检验类型、检验机构 |
 | 通关申报 | `clearance` | 申报单 | 航次编号、申报类型、申报港口 |
@@ -78,6 +77,29 @@ npm run dev
   `frontend/src/domain/<模块>.ts`，用于承载真实业务差异并维持36题位容量。
 - 列表接口统一返回 `{ items, total, page, size }`，动作接口统一返回 `{ ok, message }`。
 - 状态流转只允许在 `app/services` 里改，路由层不做业务判断。
+
+## 箱号迁移（旧文本 ↔ 港区箱实体）
+
+旧版箱号登记的箱号与封条都是可重复填写的文本。迁移期把箱号关联到港区内明确的
+箱实体（`container_entity`），每次签封留下回执（`seal_receipt`），交付按
+“箱号+封条+港区+航段”幂等落库（`delivery`），旧档导入单独留痕（`legacy_import`）。
+
+- 领域逻辑：`backend/app/services/container_migration.py`
+- 专用接口：`backend/app/routers/container_migration.py`（`/api/container-migration/*`）
+- 前端工作台：`frontend/src/views/ContainerMigrationView.vue`（导航“箱号迁移核对”）
+
+关键规则：
+
+- **历史文本兼容**：旧箱号/封条允许重复；没有港区依据的旧行不强行关联箱实体。
+- **封签迁移回执**：带港区+航段才能核对箱实体归属；缺依据的旧凭证返回原申请编号，
+  可回原申请补证（`/receipts/{id}/supplement`）。
+- **新版签发**：新版舱单必须引用本次业务的港区和航段，签发前用回执核对归属。
+- **幂等交付**：同一箱号+封条+港区+航段只保留一份有效交付；旧封条补报与新舱单
+  签发同时到达（并发）时也只落一份。
+- **重复导入**：同一份旧箱档（按文件指纹）重复导入会被识别，不生成第二个箱实体或
+  第二份有效交付。
+- **回滚**：`POST /api/container-migration/mode` 切到 `legacy` 后新版舱单停止核对与
+  签发，旧单仍可按原编号还原原箱与封条、继续办理交付。
 
 领域：应用开发
 子方向：web前端/全栈开发
